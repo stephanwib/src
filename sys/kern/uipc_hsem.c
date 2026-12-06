@@ -556,6 +556,13 @@ int sys__set_sem_owner(struct lwp *l, const struct sys__set_sem_owner_args *uap,
         return 0;
     }
 
+	/* Let only the owning process change ownership */
+    if (khs->khs_owner != l->l_proc->p_pid)
+    {
+        mutex_exit(&khs->khs_interlock);
+        return EACCES;
+    }
+
     mutex_enter(&khsem_mutex);
     mutex_enter(&proc_lock);
     new_proc = proc_find(new_pid);
