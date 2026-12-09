@@ -498,6 +498,7 @@ kport_read_etc(struct lwp *l, port_id id, int32_t *code, void *data, size_t size
         }
     }
 
+	KASSERT(!SIMPLEQ_EMPTY(&port->kp_msgq));
     msg = SIMPLEQ_FIRST(&port->kp_msgq);
 
     if (peek_only)
