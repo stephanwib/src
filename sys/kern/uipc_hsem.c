@@ -152,6 +152,9 @@ khsem_acquire(struct lwp *l, sem_id id, int32_t count, uint32_t flags, int64_t t
     int error;
     struct khsem *khs;
 
+	if (id < 0)
+		return ENOENT;
+
     if (count <= 0)
         return EINVAL;
     
@@ -269,6 +272,9 @@ khsem_release(sem_id id, int32_t count, uint32_t flags) {
     
     /* The original implementation has a "do not rescedule" flag, which we do not support */
     (void)flags;
+
+	if (id < 0)
+		return ENOENT;
 
     if (count <= 0)
         return EINVAL;
@@ -388,6 +394,9 @@ int sys__delete_sem(struct lwp *l, const struct sys__delete_sem_args *uap, regis
 
     struct khsem *khs;
     sem_id id = SCARG(uap, sem);
+
+	if (id < 0)
+		return ENOENT;
 
     khs = khsem_lookup_byid(id);
     if (khs == NULL)
@@ -515,9 +524,10 @@ int sys__get_sem_count(struct lwp *l, const struct sys__get_sem_count_args *uap,
     int error = 0;
     struct khsem *khs;
 
+	if (id < 0)
+		return ENOENT;
 
     khs = khsem_lookup_byid(id);
-    
     if (khs == NULL)
         return ENOENT;
 
@@ -543,6 +553,9 @@ int sys__set_sem_owner(struct lwp *l, const struct sys__set_sem_owner_args *uap,
     pid_t new_pid = SCARG(uap, pid);
     struct khsem *khs;
     struct proc *new_proc;
+
+	if (id < 0)
+		return ENOENT;
 
     khs = khsem_lookup_byid(id);
     
@@ -603,8 +616,10 @@ int sys__get_sem_info(struct lwp *l, const struct sys__get_sem_info_args *uap, r
     struct khsem *khs;
     struct sem_info sem_info_kernel;
 
+	if (id < 0)
+		return ENOENT;
+
     khs = khsem_lookup_byid(id);
-    
     if (khs == NULL)
         return ENOENT;
     
