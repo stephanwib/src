@@ -214,6 +214,9 @@ kport_close(port_id id)
 {
     struct kport *port;
 
+    if (id < 0)
+        return ENOENT;
+    
     mutex_enter(&kport_mutex);
     port = kport_lookup_byid(id);
     mutex_exit(&kport_mutex);
@@ -402,6 +405,9 @@ kport_count(port_id id, int *count)
 {
     struct kport *port;
 
+    if (id < 0)
+        return ENOENT;
+
     mutex_enter(&kport_mutex);
     port = kport_lookup_byid(id);
     mutex_exit(&kport_mutex);
@@ -420,10 +426,15 @@ kport_read_etc(struct lwp *l, port_id id, int32_t *code, void *data, size_t size
 {
     struct kport *port;
     struct kp_msg *msg;
-    // kauth_cred_t uc;
     int error, copyout_size, t;
-
+    // kauth_cred_t uc;
     // uc = l->l_cred;
+
+    if (id < 0)
+        return ENOENT;
+
+    if ((data == NULL && size > 0) || timeout < 0)
+		return EINVAL;
 
     mutex_enter(&kport_mutex);
     port = kport_lookup_byid(id);
@@ -537,6 +548,9 @@ kport_set_owner(port_id id, pid_t new_pid)
     struct kport *port;
     struct proc *new_proc;
 
+    if (id < 0)
+        return ENOENT;
+
     mutex_enter(&kport_mutex);
     port = kport_lookup_byid(id);
     mutex_exit(&kport_mutex);
@@ -577,10 +591,13 @@ kport_write_etc(struct lwp *l, port_id id, int32_t code, void *data, size_t size
 {
     struct kport *port;
     struct kp_msg *msg;
-    kauth_cred_t uc;
     int error, t;
-
+    kauth_cred_t uc;
+    
     uc = l->l_cred;
+
+    if (id < 0)
+        return ENOENT;
 
     mutex_enter(&kport_mutex);
     port = kport_lookup_byid(id);
