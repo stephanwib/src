@@ -140,7 +140,6 @@ create_or_clone_area(struct lwp *l, const char *name, void **startAddress,
     bool is_clone = (source_area_id != -1);
     vm_prot_t prot = map_uvm_protection(protection);
 
-
     /* 
      * XXX: Not sure if the original implementation allows zero size areas.
      * We can not map something zero-sized as it crashes the kernel. 
@@ -490,6 +489,9 @@ sys__delete_area(struct lwp *l, const struct sys__delete_area_args *uap, registe
 
     area_id id = SCARG(uap, id);
 
+	if (id < 0)
+		return ENOENT;
+
     mutex_enter(&area_mutex);
     struct karea *ka = karea_lookup_byid(id);
 
@@ -541,7 +543,10 @@ sys__set_area_protection(struct lwp *l, const struct sys__set_area_protection_ar
     int error = 0;
     struct karea *ka;
     vm_prot_t prot = map_uvm_protection(newProtection);
-    
+
+	if (id < 0)
+		return ENOENT;
+
     mutex_enter(&area_mutex);
 
     ka = karea_lookup_byid(id);
@@ -616,7 +621,6 @@ sys__get_next_area_info(struct lwp *l, const struct sys__get_next_area_info_args
     pid_t pid = SCARG(uap, pid);
     ssize_t *cookie = SCARG(uap, cookie);
     struct area_info *user_area_info = SCARG(uap, areaInfo);
-    // size_t size = SCARG(uap, size);
 
     int error;
     uint32_t skip, iter_cookie;
