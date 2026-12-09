@@ -599,6 +599,9 @@ kport_write_etc(struct lwp *l, port_id id, int32_t code, void *data, size_t size
     if (id < 0)
         return ENOENT;
 
+	if (size > PORT_MAX_MESSAGE_SIZE)
+		return EINVAL;
+
     mutex_enter(&kport_mutex);
     port = kport_lookup_byid(id);
     mutex_exit(&kport_mutex);
