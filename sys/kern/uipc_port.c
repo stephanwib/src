@@ -558,6 +558,12 @@ kport_set_owner(port_id id, pid_t new_pid)
     
     if (port == NULL)
         return ENOENT;
+
+	/* Let only the owning process change ownership */
+	if (port->kp_owner != l->l_proc->p_pid) {
+        mutex_exit(&port->kp_interlock);
+        return EACCES;
+	}
     
     if (port->kp_owner == new_pid)
     {
@@ -616,12 +622,6 @@ kport_write_etc(struct lwp *l, port_id id, int32_t code, void *data, size_t size
         return ENOENT;
     }
 
-    if (size > PORT_MAX_MESSAGE_SIZE)
-    {
-        mutex_exit(&port->kp_interlock);
-        return EMSGSIZE;
-    }
-    
     if (port->kp_nmsg >= port->kp_qlen)
     {
         if ((flags & PORT_TIMEOUT) && (timeout == 0))
