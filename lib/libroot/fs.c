@@ -31,6 +31,9 @@
 #include <sys/types.h>
 #include <sys/mount.h>
 #include <sys/stat.h>
+#include <sys/ioctl.h>
+#include <sys/disklabel.h>
+#include <sys/dkio.h>
 #include <sys/xattr.h>
 
 
@@ -48,6 +51,52 @@ status_t _kstop_watching_vnode_(dev_t device, ino_t node,
 status_t _kstop_notifying_(port_id port, int32 handlerToken);
 
 
+static bool
+_IsRemovableDevice(const char* device)
+{
+	bool removable = false;
+	int fd;
+	struct disklabel label;
+	char rawDevice[PATH_MAX];
+
+	if (device == NULL || strncmp(device, "/dev/", 5) != 0)
+		return false;
+
+	// Convert block device to raw device:
+	snprintf(rawDevice, sizeof(rawDevice), "/dev/r%s",
+		device + 5);
+
+	fd = open(rawDevice, O_RDONLY | O_NONBLOCK);
+	if (fd < 0)
+		return false;
+
+	if (ioctl(fd, DIOCGDINFO, &label) == 0)
+		removable = (label.d_flags & D_REMOVABLE) != 0;
+
+	close(fd);
+	return removable;
+}
+
+static bool
+_IsPersistentFilesystem(const char* fsType)
+{
+	static const char* const kVolatileFilesystems[] = {
+		"tmpfs",
+		"mfs",
+		"kernfs",
+		"procfs",
+		"fdesc",
+		"ptyfs",
+		NULL
+	};
+
+	for (int i = 0; kVolatileFilesystems[i] != NULL; i++) {
+		if (strcmp(fsType, kVolatileFilesystems[i]) == 0)
+			return false;
+	}
+
+	return true;
+}
 
 ssize_t
 read_pos(int fd, off_t pos, void *buffer, size_t count)
@@ -151,6 +200,92 @@ next_dev(int32 *pos)
 	return result;
 }
 
+
+int
+fs_stat_dev(dev_t dev, fs_info* info)
+{
+	struct statvfs* mounts;
+	int i, count;
+
+	if (dev == (dev_t)-1 || info == NULL) {
+		errno = B_BAD_VALUE;
+		return -1;
+	}
+
+	count = getmntinfo(&mounts, ST_NOWAIT);
+	if (count <= 0)
+		return -1; // Preserve errno from getmntinfo()
+
+	for (i = 0; i < count; i++) {
+		struct stat st;
+
+		if (stat(mounts[i].f_mntonname, &st) != 0)
+			continue;
+
+		if (st.st_dev != dev)
+			continue;
+
+		// Found matching mount.
+		memset(info, 0, sizeof(*info));
+
+		info->dev = dev;
+		info->root = st.st_ino;
+
+		info->block_size = (off_t)mounts[i].f_bsize;
+		info->io_size = (off_t)mounts[i].f_iosize;
+
+		info->total_blocks = (off_t)mounts[i].f_blocks;
+		info->free_blocks = (off_t)mounts[i].f_bfree;
+
+		info->total_nodes = (off_t)mounts[i].f_files;
+		info->free_nodes = (off_t)mounts[i].f_ffree;
+
+		// Device name.
+		strlcpy(info->device_name,
+			mounts[i].f_mntfromname,
+			sizeof(info->device_name));
+
+		// Volume name: basename of mount point.
+		const char* base = strrchr(mounts[i].f_mntonname, '/');
+		if (base != NULL && base[1] != '\0') {
+			strlcpy(info->volume_name, base + 1,
+				sizeof(info->volume_name));
+		} else {
+			strlcpy(info->volume_name, mounts[i].f_mntonname,
+				sizeof(info->volume_name));
+		}
+
+		// Filesystem name.
+		strlcpy(info->fsh_name,
+			mounts[i].f_fstypename,
+			sizeof(info->fsh_name));
+
+		// Filesystem flags.
+		if (mounts[i].f_flag & ST_RDONLY)
+			info->flags |= B_FS_IS_READONLY;
+
+		// Filesystem flags
+		info->flags = 0;
+
+		if (mounts[i].f_flag & ST_RDONLY)
+			info->flags |= B_FS_IS_READONLY;
+
+		if (_IsRemovableDevice(mounts[i].f_mntfromname))
+			info->flags |= B_FS_IS_REMOVABLE;
+
+		if (_IsPersistentFilesystem(mounts[i].f_fstypename))
+			info->flags |= B_FS_IS_PERSISTENT;
+
+		errno = 0;
+		return 0;
+	}
+
+	errno = B_BAD_VALUE;
+	return -1;
+}
+
+
+/*
 int
 fs_stat_dev(dev_t dev, fs_info *info)
 {
@@ -176,7 +311,7 @@ fs_stat_dev(dev_t dev, fs_info *info)
 		if (st.st_dev != dev)
 			continue;
 
-		/* Found matching mount */
+		// Found matching mount
 		memset(info, 0, sizeof(*info));
 		info->dev = dev;
 
@@ -184,12 +319,12 @@ fs_stat_dev(dev_t dev, fs_info *info)
 		info->total_blocks = (off_t)mnts[i].f_blocks;
 		info->free_blocks  = (off_t)mnts[i].f_bfree;
 
-		/* Device name (e.g. /dev/wd0a) */
+		// Device name (e.g. /dev/wd0a) 
 		strncpy(info->device_name,
 			mnts[i].f_mntfromname,
 			sizeof(info->device_name) - 1);
 
-		/* Volume name: basename of mount point */
+		// Volume name: basename of mount point 
 		const char *base = strrchr(mnts[i].f_mntonname, '/');
 		if (base && base[1] != '\0')
 			strncpy(info->volume_name,
@@ -200,12 +335,12 @@ fs_stat_dev(dev_t dev, fs_info *info)
 				mnts[i].f_mntonname,
 				sizeof(info->volume_name) - 1);
 
-		/* Filesystem name (e.g. ffs, nfs, tmpfs) */
+		// Filesystem name (e.g. ffs, nfs, tmpfs)
 		strncpy(info->fsh_name,
 			mnts[i].f_fstypename,
 			sizeof(info->fsh_name) - 1);
 
-		/* Flags */
+		// Flags 
 		info->flags = 0;
 		if (mnts[i].f_flag & ST_RDONLY)
 			info->flags |= B_FS_IS_READONLY;
@@ -217,6 +352,8 @@ fs_stat_dev(dev_t dev, fs_info *info)
 	errno = (ret == 0) ? 0 : B_BAD_VALUE;
 	return ret;
 }
+
+*/
 
 ssize_t
 fs_write_attr(int fd, const char *attribute, uint32 type, off_t pos, const void *buffer, size_t writeBytes)
