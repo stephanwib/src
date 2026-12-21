@@ -544,7 +544,7 @@ kport_read_etc(struct lwp *l, port_id id, int32_t *code, void *data, size_t size
 }
 
 static int
-kport_set_owner(port_id id, pid_t new_pid)
+kport_set_owner(struct lwp *l,port_id id, pid_t new_pid)
 {
     struct kport *port;
     struct proc *new_proc;
@@ -559,8 +559,8 @@ kport_set_owner(port_id id, pid_t new_pid)
     if (port == NULL)
         return ENOENT;
 
-	/* Let only the owning process change ownership */
-	if (port->kp_owner != l->l_proc->p_pid) {
+    /* Let only the owning process change ownership */
+    if (port->kp_owner != l->l_proc->p_pid) {
         mutex_exit(&port->kp_interlock);
         return EACCES;
 	}
@@ -606,8 +606,8 @@ kport_write_etc(struct lwp *l, port_id id, int32_t code, void *data, size_t size
     if (id < 0)
         return ENOENT;
 
-	if (size > PORT_MAX_MESSAGE_SIZE)
-		return EINVAL;
+    if (size > PORT_MAX_MESSAGE_SIZE)
+        return EINVAL;
 
     mutex_enter(&kport_mutex);
     port = kport_lookup_byid(id);
@@ -944,7 +944,7 @@ int sys__set_port_owner(struct lwp *l, const struct sys__set_port_owner_args *ua
 
     int error;
 
-    error = kport_set_owner(SCARG(uap, port), SCARG(uap, pid));
+    error = kport_set_owner(l, SCARG(uap, port), SCARG(uap, pid));
     if (error == 0)
         *retval = 0;
         
