@@ -289,6 +289,11 @@ khsem_release(sem_id id, int32_t count, uint32_t flags) {
         return ENOENT;
     }
 
+	if (((int64_t)khs->khs_count + count) > INT32_MAX) {
+		mutex_exit(&khs->khs_interlock);
+		return EINVAL;
+	}
+
     khs->khs_count += count;
     cv_signal(&khs->khs_cv);
 
