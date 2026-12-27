@@ -25,27 +25,48 @@
 
 #include <stdlib.h>
 #include <sys/cdefs.h>
+#include <sys/types.h>
+#include <sys/exec.h>
 #include "OS.h"
 #include "SupportDefs.h"
 #include "system_revision.h"
 
-//void save_arg(int argc, char **argv, char **env);
-void save_arg(void);
+extern struct ps_strings *__ps_strings;
+
+int __libc_argc;
+char** __libc_argv;
+
+//void save_arg(void);
 float __swap_float(float value);
 
+static void
+libroot_init_args(void)
+{
+    struct ps_strings *ps;
+
+    ps = __ps_strings;
+    if (ps == NULL)
+        return;
+
+    __libc_argc = ps->ps_nargvstr;
+    __libc_argv = ps->ps_argvstr;
+}
+
+__attribute__((constructor))
+static void
+libroot_ctor(void)
+{
+    libroot_init_args();
+}
+
+
+/*
 int __libc_argc;
 char** __libc_argv;
 static const char *fake_argv;
 // extern char **environ;
 
 
-/*
-void save_arg(int argc, char **argv, char **env)
-{
-	__libc_argc = argc;
-	__libc_argv = argv;
-}
-*/
 
 void save_arg(void)
 {
@@ -57,7 +78,7 @@ void save_arg(void)
 
 __attribute__((section(".init_array"))) void *libroot_ctor = &save_arg;
 
-
+*/
 
 
 

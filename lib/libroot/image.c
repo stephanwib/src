@@ -27,17 +27,51 @@
 #include <stdlib.h>
 #include <unistd.h>
 #include <string.h>
+#include <spawn.h>
+#include <errno.h>
+#include <elf.h>
+#include <link.h>
 #include <sys/statvfs.h>
+#include <sys/cdefs.h>
 #include "Errors.h"
 
 #include "image.h"
 #include <dlfcn.h>
 
 
+extern char **environ;
+
+struct image_info_context {
+    int32 wanted;
+    int32 current;
+    image_info *result;
+};
+
+thread_id
+load_image(int32 argc, const char **argv, const char **envp)
+{
+    pid_t pid;
+    int error;
+
+    if (argc <= 0 || argv == NULL || argv[0] == NULL)
+        return B_BAD_VALUE;
+
+    error = posix_spawnp(&pid, argv[0], NULL, NULL,
+        __UNCONST(argv), environ);
+
+    if (error != 0) {
+        errno = error;
+        return B_ERROR;
+    }
+
+    return (thread_id)pid;
+}
+
+/*
+
 thread_id 
 load_image(int32 argc, const char **argv, const char **envp) {
 
-    int i;
     pid_t pid;
 
     if ((pid = fork()) < 0) {
@@ -48,31 +82,16 @@ load_image(int32 argc, const char **argv, const char **envp) {
     }
     else {
      
-        // Create writable copies of argv and envp
-        char *new_argv[argc + 1];
-        char *new_envp[256]; // Assuming a reasonable limit for envp entries
-
-        for (i = 0; i < argc; i++) {
-            new_argv[i] = strdup(argv[i]);
-        }
-        new_argv[argc] = NULL;
-
-        // Copy envp
-        
-        for (i = 0; envp[i] != NULL && i < 255; i++) {
-            new_envp[i] = strdup(envp[i]);
-        }
-        new_envp[i] = NULL;
-
-        execvpe(new_argv[0], new_argv, new_envp);
+		execvpe(argv[0], __UNCONST(argv), __UNCONST(envp));
 
         perror("execvpe failed");
         return B_ERROR;
     }
 
-    return B_ERROR; /* NOTREACHED */
+    return B_ERROR; 
 }
 
+*/
 
 
 image_id
@@ -137,7 +156,7 @@ _get_image_info(image_id image, image_info *info, size_t size)
 	if (dl_info.dli_fname)
 		strncpy(image_path, dl_info.dli_fname, sizeof(image_path) - 1);
 
-	/* Fill in the image_info structure with best-effort data */
+	// Fill in the image_info structure with best-effort data 
 	info->id = image;
 	info->type = B_LIBRARY_IMAGE;
 	info->sequence = 0;
@@ -163,6 +182,108 @@ _get_image_info(image_id image, image_info *info, size_t size)
 }
 
 
+/*
+
+static int
+_image_info_callback(struct dl_phdr_info *phdrInfo, size_t size,
+    void *cookie)
+{
+    struct image_info_context *context =
+        (struct image_info_context *)cookie;
+
+    Elf_Addr textStart = 0;
+    Elf_Addr textEnd = 0;
+    Elf_Addr dataStart = 0;
+    Elf_Addr dataEnd = 0;
+    int i;
+
+    if (context->current++ != context->wanted)
+        return 0;
+
+    image_info *info = context->result;
+    memset(info, 0, sizeof(*info));
+
+    info->id = context->wanted + 1;
+    info->type = (context->wanted == 0)
+        ? B_APP_IMAGE : B_LIBRARY_IMAGE;
+
+    const char *name = phdrInfo->dlpi_name;
+
+
+    if (name != NULL && name[0] != '\0')
+        strlcpy(info->name, name, sizeof(info->name));
+
+    for (i = 0; i < phdrInfo->dlpi_phnum; i++) {
+        const Elf_Phdr *phdr = &phdrInfo->dlpi_phdr[i];
+        Elf_Addr start;
+        Elf_Addr end;
+
+        if (phdr->p_type != PT_LOAD || phdr->p_memsz == 0)
+            continue;
+
+        start = phdrInfo->dlpi_addr + phdr->p_vaddr;
+        end = start + phdr->p_memsz;
+
+        if (end < start)
+            continue; 
+
+        if (phdr->p_flags & PF_X) {
+            if (textStart == 0 || start < textStart)
+                textStart = start;
+            if (end > textEnd)
+                textEnd = end;
+        } else {
+            if (dataStart == 0 || start < dataStart)
+                dataStart = start;
+            if (end > dataEnd)
+                dataEnd = end;
+        }
+    }
+
+    info->text = (void *)textStart;
+    info->text_size = (textEnd > textStart)
+        ? (size_t)(textEnd - textStart) : 0;
+
+    info->data = (void *)dataStart;
+    info->data_size = (dataEnd > dataStart)
+        ? (size_t)(dataEnd - dataStart) : 0;
+
+    return 1; 
+}
+
+*/
+
+/*
+status_t
+_get_next_image_info(team_id team, int32 *cookie,
+    image_info *info, size_t size)
+{
+    struct image_info_context context;
+    int result;
+
+    if (info == NULL || cookie == NULL || size < sizeof(image_info))
+        return B_BAD_VALUE;
+
+    if (team != B_CURRENT_TEAM && team != getpid())
+        return B_BAD_VALUE;
+
+    if (*cookie < 0)
+        return B_BAD_VALUE;
+
+    context.wanted = *cookie;
+    context.current = 0;
+    context.result = info;
+
+    result = dl_iterate_phdr(_image_info_callback, &context);
+
+    if (result == 0)
+        return B_ERROR;  // no image at this cookie 
+
+    (*cookie)++;
+    return B_OK;
+}
+
+*/
 
 status_t
 _get_next_image_info(team_id team, int32 *cookie, image_info *info, size_t size)
@@ -207,4 +328,3 @@ _get_next_image_info(team_id team, int32 *cookie, image_info *info, size_t size)
 	printf("_get_next_image_info(): no info for cookie: %d\n", cookie ? *cookie : -1);
 	return B_ERROR;
 }
-
