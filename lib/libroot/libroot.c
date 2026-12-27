@@ -24,6 +24,7 @@
 //------------------------------------------------------------------------------
 
 #include <stdlib.h>
+#include <stdio.h>
 #include <sys/cdefs.h>
 #include <sys/types.h>
 #include <sys/exec.h>
@@ -42,6 +43,7 @@ float __swap_float(float value);
 static void
 libroot_init_args(void)
 {
+	printf("libroot: SAVING ARGS\n");
     struct ps_strings *ps;
 
     ps = __ps_strings;
