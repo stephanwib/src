@@ -152,7 +152,7 @@ dev_for_path(const char *path)
 dev_t
 next_dev(int32 *pos)
 {
-	printf("next_dev called, pos: %s\n", *pos);
+	printf("next_dev called, pos: %d\n", *pos);
 	if (!pos || *pos < 0)
 		return (dev_t)-1;
 
@@ -198,7 +198,7 @@ next_dev(int32 *pos)
 		found++;
 	}
 
-	printf("next_dev leaving, result %s\n", (int)result);
+	printf("next_dev leaving, result %d\n", (int)result);
 
 	return result;
 }
