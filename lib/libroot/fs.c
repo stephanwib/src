@@ -152,6 +152,7 @@ dev_for_path(const char *path)
 dev_t
 next_dev(int32 *pos)
 {
+	printf("next_dev called, pos: %s\n", *pos);
 	if (!pos || *pos < 0)
 		return (dev_t)-1;
 
@@ -197,6 +198,8 @@ next_dev(int32 *pos)
 		found++;
 	}
 
+	printf("next_dev leaving, result %s\n", (int)result);
+
 	return result;
 }
 
@@ -204,6 +207,8 @@ next_dev(int32 *pos)
 int
 fs_stat_dev(dev_t dev, fs_info* info)
 {
+
+	printf("fs_stat_dev called\n");
 	struct statvfs* mounts;
 	int i, count;
 
@@ -276,10 +281,13 @@ fs_stat_dev(dev_t dev, fs_info* info)
 		if (_IsPersistentFilesystem(mounts[i].f_fstypename))
 			info->flags |= B_FS_IS_PERSISTENT;
 
+		printf("fs_stat_dev success\n");
+		
 		errno = 0;
 		return 0;
 	}
 
+	printf("fs_stat_dev error\n");
 	errno = B_BAD_VALUE;
 	return -1;
 }
