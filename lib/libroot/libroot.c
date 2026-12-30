@@ -52,6 +52,8 @@ libroot_init_args(void)
 		printf("Error: __ps_strings is NULL\n");
 	}
 
+	printf("Obtained __ps_strings at %p, argc: %d, **argv: %p\n", ps, ps->ps_nargvstr, ps->ps_argvstr);
+
     __libc_argc = ps->ps_nargvstr;
     __libc_argv = ps->ps_argvstr;
 }
