@@ -208,7 +208,7 @@ int
 fs_stat_dev(dev_t dev, fs_info* info)
 {
 
-	printf("fs_stat_dev called\n");
+	//printf("fs_stat_dev called\n");
 	struct statvfs* mounts;
 	int i, count;
 
@@ -281,13 +281,13 @@ fs_stat_dev(dev_t dev, fs_info* info)
 		if (_IsPersistentFilesystem(mounts[i].f_fstypename))
 			info->flags |= B_FS_IS_PERSISTENT;
 
-		printf("fs_stat_dev success\n");
+		//printf("fs_stat_dev success\n");
 		
 		errno = 0;
 		return 0;
 	}
 
-	printf("fs_stat_dev error\n");
+	//printf("fs_stat_dev error\n");
 	errno = B_BAD_VALUE;
 	return -1;
 }
