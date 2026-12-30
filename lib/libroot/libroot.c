@@ -48,8 +48,8 @@ libroot_init_args(void)
 
     ps = __ps_strings;
     if (ps == NULL)  {
-        return;
 		printf("Error: __ps_strings is NULL\n");
+		return;
 	}
 
 	printf("Obtained __ps_strings at %p, argc: %d, **argv: %p\n", ps, ps->ps_nargvstr, ps->ps_argvstr);
